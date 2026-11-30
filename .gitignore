@@ -18,3 +18,15 @@ models/
 .ipynb_checkpoints/
 .DS_Store
 Thumbs.db
+
+# Local corpora, model artifacts and caches
+/data/
+.cache/
+.pytest_cache/
+*.pyc.*
+*.safetensors
+*.bin
+*.msgpack
+*.pt
+*.pth
+*.joblib

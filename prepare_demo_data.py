@@ -2,7 +2,6 @@ import json
 import random
 from pathlib import Path
 
-# 学号 55230731：该脚本用于快速生成一个可跑通的 A30 文本反诈 demo 数据集。
 SEED = 55230731
 random.seed(SEED)
 
@@ -42,7 +41,7 @@ SCAM_TEXTS = [
 NORMAL_TEXTS = [
     "明天下午三点开组会，请大家提前十分钟到会议室。",
     "你买的快递已经到楼下驿站，记得今天去取。",
-    "老师说这周五提交课程作业，文件命名按学号即可。",
+    "周五的读书会改到下午三点，地点还是二楼阅览室。",
     "今天中午食堂人很多，我们晚一点再去吃饭吧。",
     "项目文档我已经更新到共享盘了，晚点你看一下。",
     "这次实验需要先配置 Python 环境，再安装依赖包。",
@@ -99,7 +98,7 @@ def main():
 
     train, val, test = split_data(all_records)
 
-    out_dir = Path("data/demo")
+    out_dir = Path("data/synthetic")
     out_dir.mkdir(parents=True, exist_ok=True)
 
     write_jsonl(out_dir / "train.jsonl", train)

@@ -20,13 +20,13 @@ def parse_args():
     parser.add_argument(
         "--input_file",
         type=str,
-        default="data/demo/total.json",
+        default="data/raw/total.json",
         help="Source dataset file. Supports .json list or .jsonl.",
     )
     parser.add_argument(
         "--output_dir",
         type=str,
-        default="data/demo",
+        default="data/processed",
         help="Directory to save train.jsonl, val.jsonl, and test.jsonl.",
     )
     parser.add_argument("--train_ratio", type=float, default=0.8)
@@ -184,7 +184,7 @@ def main():
     write_jsonl(output_dir / "test.jsonl", test_records)
 
     summary = {
-        "input_file": str(Path(args.input_file).resolve()),
+        "input_file": Path(args.input_file).name,
         "total_raw_records": len(raw_records),
         "total_valid_records": len(records),
         "skipped_records": skipped,

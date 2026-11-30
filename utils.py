@@ -11,7 +11,6 @@ from sklearn.metrics import accuracy_score, precision_recall_fscore_support
 
 def set_seed(seed: int) -> None:
     """Set random seed for reproducibility."""
-    # 学号 55230731：固定随机种子，保证个人 baseline 复现实验结果更加稳定。
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)

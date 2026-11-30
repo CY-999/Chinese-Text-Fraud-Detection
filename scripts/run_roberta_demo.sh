@@ -4,7 +4,7 @@ set -e
 python prepare_demo_data.py
 
 python train_roberta.py \
-  -o outputs/roberta_demo
+  --data_dir data/synthetic -o outputs/roberta_demo
 
 python predict_roberta.py \
   --model_dir outputs/roberta_demo/best_model \

@@ -1,332 +1,58 @@
-# A30 文本反诈识别 Baseline（学号：55230731）
+# Chinese Text Fraud Detection
 
-这是一个**面向 A30「多模态反诈智能助手」赛题方向**的**文本子任务 baseline**。  
-它的目标不是一步做到完整多模态系统，而是先独立跑通一个**可训练、可评估、可推理**的基础版本，作为后续图片 OCR 文本、语音 ASR 转写文本接入大模型/风控系统的起点。
+中文文本诈骗风险二分类项目。给定一段文本，模型预测其属于正常文本（0）或疑似诈骗文本（1）。项目在相同的数据划分上提供两种训练方案：中文 RoBERTa 微调，以及基于字符 n-gram 的逻辑回归。
 
-本项目提供两套 baseline：
+## Methodology
 
-1. **主 baseline：Chinese RoBERTa 文本二分类**（推荐，支持 GPU）
-2. **备选 baseline：TF-IDF + Logistic Regression**（纯经典方法，便于兜底）
+数据准备阶段去除文本首尾空白，过滤空文本和未知标签，将 `white`、`black` 分别映射为 0、1。划分以 `f_index` 为单位，用固定种子打乱分组后，默认按 80% / 10% / 10% 分配至训练、验证和测试集。同组样本进入同一子集，降低关联文本跨集合造成的数据泄漏风险。缺失分组标识的记录按单条样本处理。
 
----
+RoBERTa 使用 PyTorch 和 Hugging Face Transformers 微调二分类模型，每轮结束后按验证集 F1 选择最佳检查点，再在测试集上评估。对照模型仅在训练集拟合字符级 TF-IDF（1 至 3 元字符片段）和 Logistic Regression。两种方法均报告 Accuracy、Precision、Recall 和 F1。
 
-## 1. 项目目标
+预训练模型采用 HFL 发布的中文全词掩码模型，上游模型卡标注 Apache-2.0 许可。模型与方法详见 [hfl/chinese-roberta-wwm-ext](https://huggingface.co/hfl/chinese-roberta-wwm-ext) 和 [Cui et al., Findings of EMNLP 2020](https://aclanthology.org/2020.findings-emnlp.58/)。
 
-输入一段中文文本，输出：
+## Repository Structure
 
-- `label=1`：疑似诈骗
-- `label=0`：正常文本
+| 入口 | 用途 |
+| --- | --- |
+| `prepare_dataset.py` · `prepare_demo_data.py` | 分别用于原始数据分组划分、合成示例生成 |
+| `train_roberta.py` · `train_tfidf_lr.py` | 训练两类模型并保存评估结果 |
+| `predict_roberta.py` | 用微调后的检查点执行单条或批量推理 |
+| `utils.py` | 共用的数据读取、随机种子和指标计算 |
+| `scripts/` | 两种模型的 Bash 演示入口 |
 
-该 baseline 与 A30 的关系如下：
+## Dataset & Evaluation
 
-- A30 最终是**多模态反诈助手**
-- 本项目先完成其中最基础、最容易独立验证的一条链路：**文本风险识别**
-- 后续你们可以把 **OCR 提取文本**、**ASR 转写文本** 都接到这个 baseline 上，形成更完整的系统
+已有实验记录包含 80,000 条有效文本，分属 40,000 个组。下表为样本数量，每个子集的两个类别各占一半。[划分记录](split_summary.json)
 
----
+| 子集 | 正常 | 疑似诈骗 | 合计 |
+| --- | ---: | ---: | ---: |
+| 训练 | 32,000 | 32,000 | 64,000 |
+| 验证 | 4,000 | 4,000 | 8,000 |
+| 测试 | 4,000 | 4,000 | 8,000 |
 
-## 2. 项目结构
+原始语料的公开分发许可尚未确认。复现实验流程可使用自行取得授权的语料。合成 Demo 使用独立的 60 条示例，按样本打乱后生成 42 / 9 / 9 条训练、验证和测试记录，用于检查训练与推理流程。
 
-```text
-A30_text_baseline_55230731/
-├── README.md
-├── requirements.txt
-├── prepare_demo_data.py
-├── train_roberta.py
-├── predict_roberta.py
-├── train_tfidf_lr.py
-├── utils.py
-├── report_template.md
-├── scripts/
-│   ├── run_roberta_demo.sh
-│   └── run_tfidf_demo.sh
-├── data/
-│   └── demo/
-│       ├── train.jsonl
-│       ├── val.jsonl
-│       └── test.jsonl
-└── outputs/
-```
+## Installation & Usage
 
----
-
-## 3. 环境要求
-
-推荐环境：
-
-- Python 3.10 或 3.11
-- CUDA 可用的 Linux 服务器
-- 一张普通消费级 GPU 即可完成 baseline（如 3090 / 4090 / A5000 / A6000 等）
-- 若显存较小，可减小 `batch_size`
-
-安装依赖：
+在项目根目录使用 Python 3.10 或 3.11 安装依赖。以下 Bash 脚本分别生成 `data/synthetic/` 下的演示数据并运行对应模型。
 
 ```bash
-pip install -r requirements.txt
-```
-
----
-
-## 4. 数据格式
-
-本项目默认使用 `jsonl`：
-
-```json
-{"text": "您好，您的账户异常，请点击链接完成认证。", "label": 1}
-{"text": "明天下午三点开组会，请大家准时参加。", "label": 0}
-```
-
-字段说明：
-
-- `text`：输入文本
-- `label`：类别标签，`1=诈骗`，`0=正常`
-
-### 如何替换成你自己的数据
-
-你只需要把自己的数据整理成三个文件：
-
-- `train.jsonl`
-- `val.jsonl`
-- `test.jsonl`
-
-然后在训练命令里改路径即可。
-
----
-
-## 5. Demo 数据说明
-
-为了保证你能**开箱即用**，项目已经附带一份很小的 demo 数据集，位于：
-
-```text
-data/demo/train.jsonl
-data/demo/val.jsonl
-data/demo/test.jsonl
-```
-
-这些数据仅用于**跑通流程**。  
-如果你想得到更可信的结果，建议后续自行扩充真实/半真实诈骗文本样本。
-
-如果你希望重新生成 demo 数据，也可以运行：
-
-```bash
-python prepare_demo_data.py
-```
-
----
-
-## 6. 主 baseline：RoBERTa 文本分类（推荐）
-
-默认使用中文开源基础模型：
-
-```text
-hfl/chinese-roberta-wwm-ext
-```
-
-你也可以改成：
-
-- `bert-base-chinese`
-- `hfl/chinese-macbert-base`
-- 或者服务器上本地已下载好的模型目录
-
-### 6.1 训练
-
-```bash
-python train_roberta.py \
-  --train_file data/demo/train.jsonl \
-  --val_file data/demo/val.jsonl \
-  --test_file data/demo/test.jsonl \
-  --model_name_or_path hfl/chinese-roberta-wwm-ext \
-  --output_dir outputs/roberta_demo \
-  --max_length 128 \
-  --epochs 3 \
-  --batch_size 16 \
-  --learning_rate 2e-5 \
-  --seed 55230731
-```
-
-### 6.2 推理（单条文本）
-
-```bash
-python predict_roberta.py \
-  --model_dir outputs/roberta_demo/best_model \
-  --text "客服说我开通了百万保障，不关闭就会自动扣费，让我下载会议软件处理"
-```
-
-### 6.3 推理（文件批量）
-
-输入文件格式：
-
-```json
-{"text": "这是一条待预测文本"}
-{"text": "这是另一条待预测文本"}
-```
-
-执行：
-
-```bash
-python predict_roberta.py \
-  --model_dir outputs/roberta_demo/best_model \
-  --input_file data/demo/test.jsonl \
-  --output_file outputs/roberta_demo/test_predictions.jsonl
-```
-
----
-
-## 7. 备选 baseline：TF-IDF + Logistic Regression
-
-如果你服务器暂时无法下载 HuggingFace 模型，或者你想快速生成一个经典算法 baseline，可以运行：
-
-```bash
-python train_tfidf_lr.py \
-  --train_file data/demo/train.jsonl \
-  --val_file data/demo/val.jsonl \
-  --test_file data/demo/test.jsonl \
-  --output_dir outputs/tfidf_lr_demo
-```
-
-它会输出：
-
-- 训练后的 sklearn pipeline
-- 验证集指标
-- 测试集指标
-
----
-
-## 8. 推荐的服务器运行方式
-
-### 8.1 查看 GPU
-
-```bash
-nvidia-smi
-```
-
-### 8.2 后台训练并保存日志
-
-```bash
-nohup python train_roberta.py \
-  --train_file data/demo/train.jsonl \
-  --val_file data/demo/val.jsonl \
-  --test_file data/demo/test.jsonl \
-  --model_name_or_path hfl/chinese-roberta-wwm-ext \
-  --output_dir outputs/roberta_demo \
-  --max_length 128 \
-  --epochs 3 \
-  --batch_size 16 \
-  --learning_rate 2e-5 \
-  --seed 55230731 > outputs/roberta_demo/train.log 2>&1 &
-```
-
-### 8.3 查看训练日志
-
-```bash
-tail -f outputs/roberta_demo/train.log
-```
-
----
-
-## 9. 你个人任务一建议提交哪些材料
-
-根据你给出的课程要求，建议你提交：
-
-1. **运行日志截图**
-   - `nvidia-smi`
-   - 训练日志 `train.log`
-   - 最终测试结果截图
-
-2. **算力平台使用证明**
-   - 服务器终端截图
-   - GPU 占用截图
-   - 训练过程截图
-
-3. **关键代码片段**
-   - `train_roberta.py`
-   - `predict_roberta.py`
-   - 标出带有学号 `55230731` 的关键注释
-
-4. **结果文件**
-   - `outputs/roberta_demo/test_metrics.json`
-   - `outputs/roberta_demo/train.log`
-
----
-
-## 10. 结果文件说明
-
-训练完成后，主 baseline 会在输出目录生成：
-
-- `best_model/`：最佳模型
-- `test_metrics.json`：测试集指标
-- `label_mapping.json`：标签说明
-- `train.log`：训练日志（若你按上面的方式重定向）
-
----
-
-## 11. 常见问题
-
-### Q1：服务器无法联网，模型下载不了怎么办？
-做法有两个：
-
-- 先在可联网机器上下载 HuggingFace 模型，再拷到服务器
-- 或者直接把 `--model_name_or_path` 改成服务器上的本地模型目录
-
-例如：
-
-```bash
-python train_roberta.py \
-  --model_name_or_path /path/to/local/chinese-roberta-wwm-ext \
-  ...
-```
-
-### Q2：显存不够怎么办？
-尝试：
-
-- 减小 `--batch_size`
-- 将 `--max_length` 从 128 调到 64
-- 若仍不够，可先跑 `train_tfidf_lr.py`
-
-### Q3：为什么 demo 数据效果不稳定？
-因为 demo 数据量很小，只是用于**跑通 baseline**。  
-正式实验请自行扩充数据。
-
----
-
-## 12. 后续如何扩展到 A30 完整方案
-
-你后续可以在这个 baseline 基础上继续做：
-
-- 接入 OCR：图片 → 文本 → 本模型
-- 接入 ASR：音频 → 文本 → 本模型
-- 将本模型输出接入你负责的 Prompt / LLM 风险分析链路
-- 从二分类扩展到：
-  - 刷单返利
-  - 冒充客服退款
-  - 冒充公检法
-  - 虚假贷款
-  - 投资理财
-  - 等多类别诈骗类型识别
-
----
-
-## 13. 一键运行脚本
-
-### RoBERTa demo
-
-```bash
+python -m pip install -r requirements.txt
+bash scripts/run_tfidf_demo.sh
 bash scripts/run_roberta_demo.sh
 ```
 
-### TF-IDF + LR demo
+使用自己的数据时，将 UTF-8 JSON 数组保存到 `data/raw/total.json`，或通过 `--input_file` 指向 JSONL 文件。每条记录包含文本、标签和可选分组标识，例如 `{"text":"明天下午三点开会。","label_binary":"white","f_index":"meeting-01"}`。以下命令先生成 `data/processed/` 下的三个 JSONL 文件，再训练模型。RoBERTa 默认从 Hugging Face 加载预训练模型，离线训练可用 `--model_name_or_path` 指定含配置、分词器及权重的完整本地目录。
 
 ```bash
-bash scripts/run_tfidf_demo.sh
+python prepare_dataset.py --input_file data/raw/total.json --output_dir data/processed
+python train_roberta.py --data_dir data/processed --output_dir outputs/roberta
+python train_tfidf_lr.py --train_file data/processed/train.jsonl --val_file data/processed/val.jsonl --test_file data/processed/test.jsonl --output_dir outputs/tfidf_lr
 ```
 
----
+RoBERTa 将最佳检查点保存到输出目录的 `best_model/`，测试指标写入 `test_metrics.json`。批量推理支持带 `text` 字段的 JSONL 或 CSV，输出 JSONL 包含原文、预测标签、类别名称和两个类别的概率。
 
-## 14. 提交建议
-
-如果你要把这部分作为“个人任务一”提交，最稳的表述方式是：
-
-> 我独立在服务器 GPU 环境下完成了一个与 A30 赛题方向一致的文本反诈识别 baseline。  
-> 该 baseline 基于开源中文预训练模型 Chinese RoBERTa 构建，完整跑通了训练、评估与推理流程，并保留了带有本人学号 55230731 注释的关键代码与运行日志。  
-> 同时，我提供了经典算法 TF-IDF + Logistic Regression 作为对照 baseline，以便后续开展更系统的实验对比。
-
+```bash
+python predict_roberta.py --model_dir outputs/roberta/best_model --text "请把明天的会议时间发给我。"
+python predict_roberta.py --model_dir outputs/roberta/best_model --input_file data/processed/test.jsonl --output_file outputs/roberta/predictions.jsonl
+```
