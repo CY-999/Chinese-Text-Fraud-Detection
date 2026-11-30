@@ -48,19 +48,14 @@ class EpochMetricsCallback(TrainerCallback):
 
 
 def parse_args():
-    default_model = "hfl/chinese-roberta-wwm-ext"
-    local_model_dir = os.path.join("models", "chinese-roberta-wwm-ext")
-    if os.path.isdir(local_model_dir):
-        default_model = local_model_dir
-
     parser = argparse.ArgumentParser(
-        description="Train Chinese RoBERTa baseline for A30 text scam detection."
+        description="Train Chinese RoBERTa baseline for Chinese text fraud detection."
     )
     parser.add_argument(
         "--data_dir",
         type=str,
-        default="data/demo",
-        help="Directory containing train/val/test files. Defaults to demo data.",
+        default="data/processed",
+        help="Directory containing train/val/test files.",
     )
     parser.add_argument("--train_file", type=str, default=None)
     parser.add_argument("--val_file", type=str, default=None)
@@ -69,7 +64,7 @@ def parse_args():
         "-m",
         "--model_name_or_path",
         type=str,
-        default=default_model,
+        default="hfl/chinese-roberta-wwm-ext",
     )
     parser.add_argument("-o", "--output_dir", type=str, default="outputs/baseline")
     parser.add_argument("--max_length", type=int, default=128)
@@ -162,7 +157,7 @@ def main():
     set_seed(args.seed)
     train_file, val_file, test_file = resolve_data_files(args)
 
-    print("========== A30 Text Scam Baseline: Chinese RoBERTa ==========")
+    print("Chinese Text Fraud Detection | RoBERTa")
     print(f"Using model: {args.model_name_or_path}")
     print(f"Output dir: {args.output_dir}")
     print(f"Train file: {train_file}")

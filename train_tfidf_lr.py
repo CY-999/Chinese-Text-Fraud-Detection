@@ -16,7 +16,7 @@ from utils import (
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="TF-IDF + Logistic Regression baseline for A30 text scam detection.")
+    parser = argparse.ArgumentParser(description="TF-IDF + Logistic Regression baseline for Chinese text fraud detection.")
     parser.add_argument("--train_file", type=str, required=True)
     parser.add_argument("--val_file", type=str, required=True)
     parser.add_argument("--test_file", type=str, required=True)
@@ -44,7 +44,6 @@ def main():
     X_val, y_val = unpack(val_records)
     X_test, y_test = unpack(test_records)
 
-    # 学号 55230731：经典 baseline，便于在无法下载预训练模型时快速兜底。
     pipeline = Pipeline(
         steps=[
             ("tfidf", TfidfVectorizer(analyzer="char", ngram_range=(1, 3), min_df=1)),

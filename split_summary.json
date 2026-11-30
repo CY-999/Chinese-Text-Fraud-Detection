@@ -1,5 +1,5 @@
 {
-  "input_file": "D:\\桌面\\服务外包大赛\\A30_Baseline_55230731\\data\\demo\\total.json",
+  "input_file": "total.json",
   "total_raw_records": 80000,
   "total_valid_records": 80000,
   "skipped_records": 0,

@@ -34,7 +34,6 @@ def parse_args():
 
 
 def predict_texts(model, tokenizer, texts: List[str], max_length: int):
-    # 学号 55230731：推理阶段把输入文本编码后送入模型，并输出概率与最终标签。
     inputs = tokenizer(
         texts,
         truncation=True,
